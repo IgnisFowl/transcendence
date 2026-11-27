@@ -290,6 +290,29 @@ def streak_bonus(streak):
     return 0
 
 
+def record_ledger(db, user, kind, title, xp=0, gold=0, note=""):
+    db.add(models.LedgerEntry(
+        user_id=user.id,
+        kind=kind,
+        title=title,
+        xp=xp,
+        gold=gold,
+        note=note,
+    ))
+
+
+def ledger_out(row):
+    return {
+        "id": row.id,
+        "kind": row.kind,
+        "title": row.title,
+        "xp": row.xp or 0,
+        "gold": row.gold or 0,
+        "note": row.note or "",
+        "at": row.created_at.strftime("%d/%m %H:%M") if row.created_at else "",
+    }
+
+
 def grant_reward(user, xp, gold):
     user.xp += xp
     user.gold += gold
@@ -789,6 +812,7 @@ async def complete_habit(habit_id: str, user: models.User = Depends(current_user
         extras.append(f"+{streak_extra} da ofensiva")
     bonus_text = f", incluindo {', '.join(extras)}" if extras else ""
     note = notify(db, user.id, "updated", "habit", f"Missão concluída: {habit.title} (+{xp} XP{bonus_text}, +{gold} ouro).")
+    record_ledger(db, user, "quest", habit.title, xp=xp, gold=gold, note=bonus_text.strip(", "))
     db.commit()
     db.refresh(user)
     manager.refresh(user)
@@ -955,6 +979,7 @@ async def create_challenge(data: ChallengeSchema, user: models.User = Depends(cu
     if user.gold < data.goldReward:
         raise HTTPException(status_code=400, detail="Ouro insuficiente. Conclua uma missão para encher a bolsa.")
     user.gold -= data.goldReward
+    record_ledger(db, user, "spend", data.title, gold=-data.goldReward, note=f"Para {other.username}")
     challenge = models.Challenge(
         from_user_id=user.id,
         to_user_id=other.id,
@@ -1025,6 +1050,7 @@ async def cancel_challenge(challenge_id: str, user: models.User = Depends(curren
         raise HTTPException(status_code=400, detail="Esse desafio não pode mais ser cancelado.")
     challenge.status = "CANCELLED"
     user.gold += challenge.gold_reward
+    record_ledger(db, user, "refund", challenge.title, gold=challenge.gold_reward, note="Devolvido")
     note = notify(db, user.id, "deleted", "challenge", f"Desafio cancelado: {challenge.title}. {challenge.gold_reward} de ouro voltaram.")
     other_note = notify(db, challenge.to_user_id, "deleted", "challenge", f"{user.username} cancelou o desafio '{challenge.title}'.")
     db.commit()
@@ -1059,6 +1085,25 @@ def read_notifications(user: models.User = Depends(current_user), db: Session = 
     return {"ok": True}
 
 
+def history_payload(db, user):
+    def latest(kinds):
+        rows = (
+            db.query(models.LedgerEntry)
+            .filter(models.LedgerEntry.user_id == user.id, models.LedgerEntry.kind.in_(kinds))
+            .order_by(models.LedgerEntry.created_at.desc())
+            .limit(40)
+            .all()
+        )
+        return [ledger_out(row) for row in rows]
+
+    return {"quests": latest(["quest"]), "gold": latest(["spend", "refund"])}
+
+
+@app.get("/api/me/history")
+def my_history(user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+    return history_payload(db, user)
+
+
 @app.get("/api/me/emails")
 def list_emails(user: models.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = (
@@ -1084,12 +1129,13 @@ def export_data(user: models.User = Depends(current_user), db: Session = Depends
         "habits": [habit_out(habit) for habit in habits],
         "friends": friend_names,
         "achievements": achievements_for(db, user),
+        "history": history_payload(db, user),
     }
     subject = "Side Quest — exportação dos seus dados"
     body = (
         f"Olá {user.username},\n\n"
         "Confirmamos que você exportou seus dados do Side Quest. "
-        "O arquivo JSON contém seu perfil, missões, aliados e conquistas.\n\n"
+        "O arquivo JSON contém seu perfil, missões, aliados, conquistas e o histórico de XP e de ouro.\n\n"
         "Side Quest"
     )
     email = record_email(db, user, subject, body)
@@ -1117,6 +1163,7 @@ def purge_user(db, target):
         sender = db.get(models.User, challenge.from_user_id)
         if sender and sender.id != user_id:
             sender.gold += challenge.gold_reward
+            record_ledger(db, sender, "refund", challenge.title, gold=challenge.gold_reward, note=f"Devolvido porque {target.username} saiu")
             notify(db, sender.id, "deleted", "challenge", f"{target.username} saiu, e {challenge.gold_reward} de ouro voltaram para a sua bolsa.")
     db.query(models.Friendship).filter(
         (models.Friendship.user_id == user_id) | (models.Friendship.friend_id == user_id)
@@ -1129,6 +1176,7 @@ def purge_user(db, target):
     ).delete(synchronize_session=False)
     db.query(models.EmailLog).filter_by(user_id=user_id).delete(synchronize_session=False)
     db.query(models.Habit).filter_by(user_id=user_id).delete(synchronize_session=False)
+    db.query(models.LedgerEntry).filter_by(user_id=user_id).delete(synchronize_session=False)
     db.delete(target)
 
 

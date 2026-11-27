@@ -15,6 +15,7 @@ export const ProfilePage = ({
   isSelf,
   friends = [],
   emails = [],
+  history = { quests: [], gold: [] },
   onSaveProfile,
   onExport,
   onDelete,
@@ -124,6 +125,51 @@ export const ProfilePage = ({
           <Stat label="DES" value={user.stats?.dex || 10} color="#fbbf24" />
         </div>
       </Card>
+
+      {isSelf && (
+        <Card>
+          <h3 className="font-rpg" style={{ marginTop: 0 }}>Missões cumpridas</h3>
+          <p style={{ color: '#64748b', fontSize: '0.82rem', marginTop: 0 }}>O XP de cada missão concluída.</p>
+          {history.quests.length === 0 ? (
+            <EmptyState>Nenhuma missão concluída ainda.</EmptyState>
+          ) : (
+            history.quests.map((entry) => (
+              <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                <div>
+                  <div style={{ color: '#f8fafc' }}>{entry.title}</div>
+                  <div style={{ color: '#64748b', fontSize: '0.78rem' }}>{entry.at}{entry.note ? ` · ${entry.note}` : ''}</div>
+                </div>
+                <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <div style={{ color: '#c084fc' }}>+{entry.xp} XP</div>
+                  <div style={{ color: '#fbbf24', fontSize: '0.78rem' }}>+{entry.gold} ouro</div>
+                </div>
+              </div>
+            ))
+          )}
+        </Card>
+      )}
+
+      {isSelf && (
+        <Card>
+          <h3 className="font-rpg" style={{ marginTop: 0 }}>Gastos de ouro</h3>
+          <p style={{ color: '#64748b', fontSize: '0.82rem', marginTop: 0 }}>O ouro que saiu da bolsa num desafio, e o que voltou.</p>
+          {history.gold.length === 0 ? (
+            <EmptyState>Nenhum gasto ainda.</EmptyState>
+          ) : (
+            history.gold.map((entry) => (
+              <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                <div>
+                  <div style={{ color: '#f8fafc' }}>{entry.title}</div>
+                  <div style={{ color: '#64748b', fontSize: '0.78rem' }}>{entry.at}{entry.note ? ` · ${entry.note}` : ''}</div>
+                </div>
+                <div style={{ color: entry.gold < 0 ? '#f87171' : '#34d399', whiteSpace: 'nowrap' }}>
+                  {entry.gold > 0 ? `+${entry.gold}` : entry.gold} ouro
+                </div>
+              </div>
+            ))
+          )}
+        </Card>
+      )}
 
       {/* Bio */}
       {isSelf ? (

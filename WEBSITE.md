@@ -174,9 +174,11 @@ Tela **Ranking**. Até 20 heróis, ordenados por nível e, no empate, por XP. Ca
 - Avatar enviado (PNG, JPEG ou WebP, até 2 MB) ou a inicial do nome num círculo coral. **Voltar ao avatar padrão** remove a foto. O servidor também recusa um arquivo que não seja imagem de verdade.
 - Bio de até 240 caracteres. Em outra ficha, a bio só aparece para leitura.
 - Números: nível, XP, ouro, Força, Inteligência e Destreza.
+- **Missões cumpridas**: cada conclusão, com data, XP e ouro ganhos.
+- **Gastos de ouro**: o ouro reservado ao enviar um desafio, e a devolução quando o desafio é cancelado ou o destinatário sai.
 - Conquistas já desbloqueadas.
 - Aliados, com o selo Online ou Offline. O nome abre a ficha dessa pessoa.
-- **Exportar meus dados** baixa `side-quest-<nome>.json` com perfil, missões, aliados e conquistas, e registra um e-mail de confirmação.
+- **Exportar meus dados** baixa `side-quest-<nome>.json` com perfil, missões, aliados, conquistas e o histórico, e registra um e-mail de confirmação.
 - **Sair**.
 - **Confirmar exclusão** só liga depois de digitar `EXCLUIR`. Apaga a conta, as missões, amizades, mensagens, desafios, notificações e conquistas, e volta para a landing.
 
@@ -241,6 +243,7 @@ O app pode ser instalado. Na primeira visita o navegador guarda a página, o man
 | `POST /api/auth/register` | Cria a conta e devolve o token |
 | `POST /api/auth/login` | Entra com e-mail e senha |
 | `GET /api/me` | Perfil de quem está logado, com e-mail e conquistas |
+| `GET /api/me/history` | Missões cumpridas e gastos de ouro |
 | `PUT /api/me` | Salva a bio |
 | `POST /api/me/avatar` | Envia o avatar |
 | `DELETE /api/me/avatar` | Remove o avatar |

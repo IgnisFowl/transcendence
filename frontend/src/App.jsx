@@ -25,6 +25,7 @@ export const App = () => {
   const [leaderboard, setLeaderboard] = useState([]);
   const [staffAccounts, setStaffAccounts] = useState([]);
   const [emails, setEmails] = useState([]);
+  const [history, setHistory] = useState({ quests: [], gold: [] });
   const [toasts, setToasts] = useState([]);
   const [activeTab, setActiveTab] = useState('quests');
   const [authModalMode, setAuthModalMode] = useState(null);
@@ -56,14 +57,15 @@ export const App = () => {
   };
 
   const loadWorld = async () => {
-    const [habitRows, friendRows, messages, notes, ranks, mailbox, challengeRows] = await Promise.all([
+    const [habitRows, friendRows, messages, notes, ranks, mailbox, challengeRows, ledger] = await Promise.all([
       api('/api/habits'),
       api('/api/friends'),
       api('/api/chat'),
       api('/api/notifications'),
       api('/api/leaderboard'),
       api('/api/me/emails'),
-      api('/api/challenges')
+      api('/api/challenges'),
+      api('/api/me/history')
     ]);
     setHabits(habitRows);
     setFriends(friendRows);
@@ -72,6 +74,7 @@ export const App = () => {
     setLeaderboard(ranks);
     setEmails(mailbox);
     setChallenges(challengeRows);
+    setHistory(ledger);
   };
 
   useEffect(() => {
@@ -216,6 +219,7 @@ export const App = () => {
     pushToast(`+${result.xp} XP${bonus} e +${result.gold} ouro`);
     api('/api/leaderboard').then(setLeaderboard).catch(() => {});
     api('/api/notifications').then(setNotifications).catch(() => {});
+    api('/api/me/history').then(setHistory).catch(() => {});
   });
 
   const handleSendMessage = (content) => run(async () => {
@@ -250,6 +254,7 @@ export const App = () => {
     setUser(result.user);
     setChallenges((prev) => prev.some((item) => item.id === result.challenge.id) ? prev : [result.challenge, ...prev]);
     pushToast(`Desafio enviado. ${goldReward} de ouro saíram da bolsa.`);
+    api('/api/me/history').then(setHistory).catch(() => {});
   });
 
   const handleCancelChallenge = (challengeId) => run(async () => {
@@ -257,6 +262,7 @@ export const App = () => {
     setUser(result.user);
     setChallenges((prev) => prev.map((item) => item.id === challengeId ? result.challenge : item));
     pushToast(`${result.challenge.goldReward} de ouro voltaram para a bolsa.`);
+    api('/api/me/history').then(setHistory).catch(() => {});
   });
 
   const handleCompleteChallenge = (challengeId) => run(async () => {
@@ -456,6 +462,7 @@ export const App = () => {
                 isSelf={!profileSubject || profileSubject.username === user.username}
                 friends={friendsLive}
                 emails={emails}
+                history={history}
                 onSaveProfile={handleSaveProfile}
                 onExport={handleExportGDPR}
                 onDelete={handleDeleteAccount}

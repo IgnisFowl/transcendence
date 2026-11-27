@@ -89,6 +89,7 @@ O banco de dados utiliza PostgreSQL via SQLAlchemy:
 - **Achievement** e **UserAchievement**: conquistas desbloqueadas.
 - **Challenge**: desafio enviado de um herói para outro.
 - **EmailLog**: e-mails de confirmação de exportação e exclusão.
+- **LedgerEntry**: cada missão concluída (XP) e cada gasto ou devolução de ouro. Pertence a um usuário.
 
 ---
 

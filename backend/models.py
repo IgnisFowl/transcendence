@@ -115,6 +115,19 @@ class Challenge(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
 
+class LedgerEntry(Base):
+    __tablename__ = "ledger_entries"
+
+    id = Column(String, primary_key=True, default=new_id)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    kind = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    xp = Column(Integer, default=0)
+    gold = Column(Integer, default=0)
+    note = Column(String, default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 class EmailLog(Base):
     __tablename__ = "email_log"
 
