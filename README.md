@@ -1,4 +1,4 @@
-*This project has been created as part of the 42 curriculum by aarie-c2, elianmik, dydaniel, nade-lim, vimafra.*
+*This project has been created as part of the 42 curriculum by aarie-c2, elianmik, dydaniel, nade-lim, brnascim.*
 
 # ⚔️ Side Quest: Crônicas da Automotivação (ft_transcendence)
 
@@ -131,7 +131,7 @@ Preencher esta seção com as funções e contribuições confirmadas pela equip
 | elianmik |  |  |
 | dydaniel |  |  |
 | nade-lim |  |  |
-| vimafra |  |  |
+| brnascim |  |  |
 
 ## 📋 Organização
 

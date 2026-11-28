@@ -508,7 +508,7 @@ export const App = () => {
         borderTop: '1px solid rgba(255,255,255,0.05)',
         marginTop: '40px'
       }}>
-        <i>This project has been created as part of the 42 curriculum by aline-arthur</i>
+        <i>This project has been created as part of the 42 curriculum</i>
       </footer>
     </div>
   );
