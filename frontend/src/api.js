@@ -32,6 +32,21 @@ export function setToken(token) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+function getApiErrorMessage(data, response, fallback) {
+  const detail = data?.detail;
+  if (typeof detail === 'string') return detail;
+
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => typeof item === 'string' ? item : item?.msg)
+      .filter((message) => typeof message === 'string')
+      .map((message) => message.replace(/^Value error, /, ''));
+    if (messages.length) return messages.join(' ');
+  }
+
+  return `${fallback} (HTTP ${response.status}).`;
+}
+
 export async function api(path, options = {}) {
   const headers = { ...(options.headers || {}) };
   if (options.body) headers["Content-Type"] = "application/json";
@@ -39,10 +54,14 @@ export async function api(path, options = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const response = await fetch(path, { ...options, headers });
-  const data = await response.json().catch(() => ({}));
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
   if (!response.ok) {
-    const detail = data.detail;
-    throw new Error(typeof detail === "string" ? detail : "Não foi possível concluir a ação.");
+    throw new Error(getApiErrorMessage(data, response, 'Não foi possível concluir a ação'));
   }
   return data;
 }
@@ -52,10 +71,14 @@ export async function apiForm(path, formData) {
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
   const response = await fetch(path, { method: 'POST', headers, body: formData });
-  const data = await response.json().catch(() => ({}));
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    data = null;
+  }
   if (!response.ok) {
-    const detail = data.detail;
-    throw new Error(typeof detail === 'string' ? detail : 'Não foi possível enviar o arquivo.');
+    throw new Error(getApiErrorMessage(data, response, 'Não foi possível enviar o arquivo'));
   }
   return data;
 }
