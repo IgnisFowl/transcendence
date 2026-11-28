@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Button, Card, Field } from '../design/system';
+import { isValidPassword } from '../api';
 
 const ROLES = [
   { id: 'admin', label: 'Mestre' },
@@ -16,9 +17,15 @@ export const AdminDesk = ({ accounts, currentUser, canManage, onCreate, onUpdate
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('user');
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [formError, setFormError] = useState('');
 
   const submit = async (event) => {
     event.preventDefault();
+    setFormError('');
+    if (!isValidPassword(password)) {
+      setFormError('A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes UTF-8.');
+      return;
+    }
     const ok = await onCreate({ email, username, password, role });
     if (!ok) return;
     setEmail('');
@@ -49,7 +56,7 @@ export const AdminDesk = ({ accounts, currentUser, canManage, onCreate, onUpdate
               <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required style={inputStyle} />
             </Field>
             <Field label="Senha">
-              <input type="text" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} style={inputStyle} />
+              <input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} style={inputStyle} />
             </Field>
             <Field label="Papel">
               <select value={role} onChange={(event) => setRole(event.target.value)} style={inputStyle}>
@@ -58,6 +65,7 @@ export const AdminDesk = ({ accounts, currentUser, canManage, onCreate, onUpdate
             </Field>
             <Button type="submit">Criar conta</Button>
           </form>
+          {formError && <p role="alert" style={{ color: '#f87171' }}>{formError}</p>}
           <p style={{ color: '#64748b', fontSize: '0.8rem' }}>Herói passa pelo questionário. Convidado entra e só observa. Mestre e moderador jogam e ainda abrem esta mesa.</p>
         </Card>
       )}
@@ -88,6 +96,16 @@ function AccountRow({ account, canManage, isSelf, confirming, onAskDelete, onCan
   const [role, setRole] = useState(account.role);
   const [bio, setBio] = useState(account.bio || '');
   const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+
+  const save = () => {
+    if (password && !isValidPassword(password)) {
+      setPasswordError('A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes UTF-8.');
+      return;
+    }
+    setPasswordError('');
+    onUpdate(account.id, { role, bio, password });
+  };
 
   return (
     <div style={{ border: '1px solid rgba(255,255,255,0.08)', borderRadius: '12px', padding: '12px' }}>
@@ -109,9 +127,10 @@ function AccountRow({ account, canManage, isSelf, confirming, onAskDelete, onCan
             <input value={bio} onChange={(event) => setBio(event.target.value)} maxLength={240} style={inputStyle} />
           </Field>
           <Field label="Nova senha">
-            <input value={password} onChange={(event) => setPassword(event.target.value)} placeholder="em branco mantém" style={inputStyle} />
+            <input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="em branco mantém" style={inputStyle} />
           </Field>
-          <Button type="button" variant="secondary" onClick={() => onUpdate(account.id, { role, bio, password })}>Salvar</Button>
+          <Button type="button" variant="secondary" onClick={save}>Salvar</Button>
+          {passwordError && <p role="alert" style={{ color: '#f87171' }}>{passwordError}</p>}
           {!isSelf && !confirming && (
             <Button type="button" onClick={onAskDelete} style={{ background: '#ef4444' }}>Excluir</Button>
           )}

@@ -136,4 +136,5 @@ class EmailLog(Base):
     to_email = Column(String, nullable=False)
     subject = Column(String, nullable=False)
     body = Column(Text, nullable=False)
+    delivery_status = Column(String, default="recorded", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)

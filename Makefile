@@ -59,7 +59,6 @@ clean:
 fclean: clean
 	@echo "🗑️ Limpeza completa: removendo imagens, volumes e contêineres..."
 	$(DOCKER_COMPOSE) down -v --rmi all --remove-orphans
-	@docker system prune -af --volumes 2>/dev/null || true
 
 re: fclean all
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, UserPlus, LogIn, Mail, Lock, User } from 'lucide-react';
+import { isValidPassword } from '../api';
 
 export const AuthModal = ({
   initialMode,
@@ -21,8 +22,8 @@ export const AuthModal = ({
       setError('O nome de usuário deve ter 3 a 20 caracteres (letras, números ou _).');
       return;
     }
-    if (password.length < 8 || password.length > 72) {
-      setError('A senha deve ter entre 8 e 72 caracteres.');
+    if (mode === 'signup' && !isValidPassword(password)) {
+      setError('A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes UTF-8.');
       return;
     }
     if (!email.includes('@')) {
@@ -84,10 +85,11 @@ export const AuthModal = ({
         <form onSubmit={handleSubmit}>
           {mode === 'signup' && (
             <div style={{ marginBottom: '16px' }}>
-              <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.85rem', marginBottom: '6px' }}>Nome de Usuário (Herói)</label>
+              <label htmlFor="auth-username" style={{ display: 'block', color: '#94a3b8', fontSize: '0.85rem', marginBottom: '6px' }}>Nome de Usuário (Herói)</label>
               <div style={{ position: 'relative' }}>
                 <input
                   type="text"
+                  id="auth-username"
                   required
                   placeholder="Ex: CadeteArcano"
                   value={username}
@@ -108,10 +110,11 @@ export const AuthModal = ({
           )}
 
           <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.85rem', marginBottom: '6px' }}>E-mail</label>
+            <label htmlFor="auth-email" style={{ display: 'block', color: '#94a3b8', fontSize: '0.85rem', marginBottom: '6px' }}>E-mail</label>
             <div style={{ position: 'relative' }}>
               <input
                 type="email"
+                id="auth-email"
                 required
                 placeholder="seu.email@42.fr"
                 value={email}
@@ -131,10 +134,11 @@ export const AuthModal = ({
           </div>
 
           <div style={{ marginBottom: '24px' }}>
-            <label style={{ display: 'block', color: '#94a3b8', fontSize: '0.85rem', marginBottom: '6px' }}>Senha</label>
+            <label htmlFor="auth-password" style={{ display: 'block', color: '#94a3b8', fontSize: '0.85rem', marginBottom: '6px' }}>Senha</label>
             <div style={{ position: 'relative' }}>
               <input
                 type="password"
+                id="auth-password"
                 required
                 placeholder="••••••••"
                 value={password}

@@ -34,9 +34,17 @@ Em vez de listas de tarefas tradicionais e entediantes, o **Side Quest** transfo
 - [Docker](https://www.docker.com/) e [Docker Compose](https://docs.docker.com/compose/)
 
 ### Configuração
-Copie `.env.example` para `.env` e troque `POSTGRES_PASSWORD` e `SECRET_KEY`. O arquivo `.env` não entra no Git. O `DATABASE_URL` precisa apontar para o host `postgres`, que é o nome do serviço no Compose.
+Copie `.env.example` para `.env` e configure todos os valores obrigatórios. Gere segredos fortes localmente; valores hexadecimais evitam caracteres que precisariam de escape na URL do banco:
 
-Para também enviar os e-mails de confirmação por SMTP, preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`. Sem isso, o Side Quest grava o e-mail e mostra o texto na ficha do herói.
+```bash
+cp .env.example .env
+openssl rand -hex 24  # use a saída em POSTGRES_PASSWORD
+openssl rand -hex 32  # use a saída em SECRET_KEY
+```
+
+Defina também `ADMIN_EMAIL`, `ADMIN_USERNAME` e `ADMIN_PASSWORD`. A senha deve ter ao menos 8 caracteres e no máximo 72 bytes UTF-8. O `.env` não deve ser compartilhado nem enviado ao Git. O Compose monta `DATABASE_URL` usando o serviço interno `postgres`.
+
+Para enviar e-mails de confirmação, preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`. O envio usa STARTTLS. Sem SMTP, exportações são registradas localmente, mas nenhum e-mail é enviado; a resposta na tela confirma a exclusão da conta.
 
 ### Implantação com Makefile (Padrão 42)
 Siga o padrão clássico da 42 utilizando o `Makefile` na raiz do repositório:
@@ -59,12 +67,12 @@ make up
 - `make re`: Executa `fclean` e reconstrói todo o ambiente do zero.
 
 A aplicação iniciará todos os serviços em contêineres:
-- **Proxy Nginx HTTPS**: `https://localhost` (Porta 443)
-- **Frontend (React)**: `http://localhost:3000`
-- **Backend (FastAPI + WebSockets)**: `http://localhost:5000`
-- **Banco de Dados PostgreSQL**: Porta `5432`
+- **Proxy Nginx**: `https://localhost` (porta 443; HTTP redireciona para HTTPS)
+- **Frontend (React)**: servido pelo Nginx, sem porta de host separada
+- **Backend (FastAPI + WebSockets)**: acesso interno pelo Nginx via HTTPS
+- **Banco de Dados PostgreSQL**: acesso interno apenas pelo backend
 
-> **Nota**: Acesse `https://localhost` no Google Chrome. Aceite o certificado SSL autoassinado no seu navegador.
+As portas do proxy estão vinculadas a `127.0.0.1`; os serviços de backend e banco não publicam portas no host. Um certificado local é gerado na primeira inicialização. O navegador pode avisar que ele não é confiável; essa configuração é para desenvolvimento local, não para implantação pública.
 
 ---
 
@@ -73,8 +81,8 @@ A aplicação iniciará todos os serviços em contêineres:
 - **Frontend**: React 18 em JavaScript, Vite, CSS próprio e ícones Lucide. O cliente usa `fetch` e o WebSocket nativo.
 - **Backend**: Python 3.11, FastAPI e WebSockets nativos. Senhas com bcrypt, sessão com JWT.
 - **Banco de Dados**: PostgreSQL 15 com SQLAlchemy. As relações ficam no código em `backend/models.py`.
-- **Proxy e Segurança**: Nginx termina HTTPS e encaminha `/api` e `/ws` para o backend.
-- **DevOps**: Docker Compose sobe tudo com `make`. Segredos ficam no `.env`.
+- **Proxy e Segurança**: Nginx termina HTTPS e encaminha `/api` e `/ws` ao backend por HTTPS com validação do certificado interno.
+- **DevOps**: Docker Compose sobe tudo com `make`. Segredos ficam no `.env`; `make clean` remove os volumes do projeto e seus dados.
 
 ---
 
@@ -88,7 +96,7 @@ O banco de dados utiliza PostgreSQL via SQLAlchemy:
 - **Notification**: criação, atualização e exclusão feitas pelo usuário.
 - **Achievement** e **UserAchievement**: conquistas desbloqueadas.
 - **Challenge**: desafio enviado de um herói para outro.
-- **EmailLog**: e-mails de confirmação de exportação e exclusão.
+- **EmailLog**: confirmação de exportação e o estado de entrega correspondente. Os registros associados são removidos com a conta.
 - **LedgerEntry**: cada missão concluída (XP) e cada gasto ou devolução de ouro. Pertence a um usuário.
 
 ---
@@ -102,54 +110,32 @@ O banco de dados utiliza PostgreSQL via SQLAlchemy:
 5. **ORM** (Minor - 1 pt): SQLAlchemy.
 6. **Gamificação** (Minor - 1 pt): XP e nível, conquistas e ranking. Os três ficam no banco e aparecem na interface.
 7. **Notificações** (Minor - 1 pt): criar, atualizar e excluir missão, perfil, avatar, amigo, mensagem ou desafio gera uma notificação.
-8. **GDPR** (Minor - 1 pt): exportar JSON, excluir a conta digitando EXCLUIR, e registrar um e-mail de confirmação nas duas operações.
+8. **GDPR** (Minor - 1 pt): exportar JSON, excluir a conta digitando EXCLUIR e enviar e-mails de confirmação quando SMTP estiver configurado. Sem SMTP, a exportação é registrada localmente e a exclusão é confirmada na tela.
 9. **Sistema de design** (Minor - 1 pt): paleta em `frontend/src/index.css`, tipografia Cinzel e Inter, ícones Lucide, e 10 componentes em `frontend/src/design/system.jsx`: Button, Card, Field, Badge, Avatar, ProgressBar, Modal, Pill, Stat e EmptyState.
 10. **PWA** (Minor - 1 pt): `manifest.json`, ícones 192 e 512, e `sw.js`. O app pode ser instalado e a interface abre offline depois da primeira visita.
 11. **Permissões avançadas** (Major - 2 pts): quatro papéis (mestre, moderador, herói e convidado). O mestre cria, edita e exclui contas. O moderador lista contas e apaga mensagens. O convidado só lê o ranking e a Taverna. A tela muda com o papel.
 
 Total: 16 pontos. A exigência do sujeito é 14. Os 2 extras são uma reserva se algum módulo for recusado.
 
-A conta do mestre sai do `.env` na primeira subida: `mestre@example.com` / `MestreSide42`, nome **Mestre**. Troque `ADMIN_PASSWORD` antes de publicar.
+Na primeira subida, o Compose cria a conta administrativa usando `ADMIN_EMAIL`, `ADMIN_USERNAME` e `ADMIN_PASSWORD` definidos no `.env`. Essa conta não recebe credenciais padrão.
 
 ---
 
 ## 👥 Equipe
 
-Todo mundo desenvolve. Num grupo de cinco, o sujeito pede um Product Owner, um Project Manager, um Technical Lead e dois Developers, cada um com uma fatia que consegue explicar na avaliação.
+Preencher esta seção com as funções e contribuições confirmadas pela equipe antes da avaliação. Registre somente trabalho que cada integrante consiga explicar e vincule os PRs ou commits correspondentes.
 
-| Login | Papel | Responsabilidade |
+| Login | Papel acordado pela equipe | Contribuição confirmada e PRs/commits |
 | --- | --- | --- |
-| **aarie-c2** | Product Owner | Decide a visão, prioriza o backlog e aceita o que fica pronto. Fala com quem avalia. Cuida do questionário, dos exemplos de missão, do guia do site e das regras dos quatro papéis. |
-| **elianmik** | Project Manager | Marca as conversas, acompanha prazo e bloqueio, e mantém o quadro de tarefas. Cuida das notificações, da exportação, da exclusão com `EXCLUIR` e dos e-mails de confirmação. |
-| **dydaniel** | Technical Lead | Define a arquitetura, revisa o código dos outros e segura a qualidade. Cuida do Docker, do Nginx com HTTPS, do `.env`, do JWT, do bcrypt e do SQLAlchemy. |
-| **nade-lim** | Developer | Cuida do que acontece com duas pessoas ao mesmo tempo: WebSocket, Taverna, aliados, presença e apagar mensagem. |
-| **vimafra** | Developer | Cuida do laço do jogo: missões, XP, ofensiva, ouro, desafios, ranking, ficha do herói e avatar. |
-
-O sistema de design e o PWA ficam entre **nade-lim** e **vimafra**. **dydaniel** revisa os dois.
-
-A contribuição de cada login entra nesta seção depois do commit dessa pessoa. O histórico atual ainda não está repartido.
-
-### Quem defende cada módulo
-
-| Módulo | Pontos | Quem defende |
-| --- | --- | --- |
-| Frameworks no frontend e no backend | 2 | dydaniel |
-| WebSockets | 2 | nade-lim |
-| Interação entre usuários | 2 | nade-lim |
-| Gestão de usuários | 2 | vimafra |
-| Permissões avançadas | 2 | aarie-c2 |
-| ORM | 1 | dydaniel |
-| Gamificação | 1 | vimafra |
-| Notificações | 1 | elianmik |
-| GDPR | 1 | elianmik |
-| Sistema de design | 1 | nade-lim e vimafra |
-| PWA | 1 | nade-lim e vimafra |
-
-A parte obrigatória também se reparte: **dydaniel** no `make`, no HTTPS e no banco; **elianmik** nos Termos e na política de dados que a exportação cumpre; **nade-lim** em dois usuários ao mesmo tempo; **aarie-c2** e **vimafra** nas telas e na validação do que a pessoa digita.
+| aarie-c2 |  |  |
+| elianmik |  |  |
+| dydaniel |  |  |
+| nade-lim |  |  |
+| vimafra |  |  |
 
 ## 📋 Organização
 
-A divisão acima foi combinada para a avaliação. Cada pessoa abre a própria fatia em pull request. **dydaniel** revisa. **aarie-c2** aceita. O quadro é o GitHub Issues. O canal do dia a dia o grupo ainda escolhe.
+Completar também os papéis obrigatórios da equipe e a pessoa responsável por apresentar cada módulo, de acordo com o sujeito e com o trabalho efetivamente realizado.
 
 ---
 

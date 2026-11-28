@@ -30,7 +30,7 @@ export const App = () => {
   const [activeTab, setActiveTab] = useState('quests');
   const [authModalMode, setAuthModalMode] = useState(null);
   const [profileSubject, setProfileSubject] = useState(null);
-  const [showLegal, setShowLegal] = useState(false);
+  const [legalDocument, setLegalDocument] = useState(null);
 
   const pushToast = (text) => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -285,7 +285,9 @@ export const App = () => {
     link.remove();
     URL.revokeObjectURL(url);
     setEmails((prev) => [result.email, ...prev]);
-    pushToast(`E-mail de confirmação registrado para ${result.email.to}.`);
+    pushToast(result.email.delivery === 'sent'
+      ? `E-mail de confirmação enviado para ${result.email.to}.`
+      : 'Registro de confirmação salvo. Configure SMTP para enviar o e-mail.');
   });
 
   const handleDeleteAccount = (confirmation) => run(async () => {
@@ -293,7 +295,9 @@ export const App = () => {
       method: 'DELETE',
       body: JSON.stringify({ confirmation })
     });
-    pushToast(`E-mail de confirmação: ${result.email.subject}`);
+    pushToast(result.email.delivery === 'sent'
+      ? 'E-mail de exclusão enviado.'
+      : 'Conta excluída. Nenhum e-mail foi enviado porque SMTP não está configurado.');
     handleLogout();
   });
 
@@ -369,7 +373,8 @@ export const App = () => {
         activeTab={activeTab === 'challenges' ? 'raid' : activeTab}
         setActiveTab={(tab) => setActiveTab(tab === 'raid' ? 'challenges' : tab)}
         openProfile={() => handleOpenProfile(user?.username)}
-        openLegal={() => setShowLegal(true)}
+        openPrivacy={() => setLegalDocument('privacy')}
+        openTerms={() => setLegalDocument('terms')}
         openAuthLogin={() => setAuthModalMode('login')}
         openAuthSignup={() => setAuthModalMode('signup')}
         onLogout={handleLogout}
@@ -485,7 +490,7 @@ export const App = () => {
         />
       )}
 
-      {showLegal && <LegalModal onClose={() => setShowLegal(false)} />}
+      {legalDocument && <LegalModal document={legalDocument} onClose={() => setLegalDocument(null)} />}
 
       <div style={{ position: 'fixed', right: '16px', bottom: '16px', display: 'flex', flexDirection: 'column', gap: '8px', zIndex: 80 }}>
         {toasts.map((toast) => (

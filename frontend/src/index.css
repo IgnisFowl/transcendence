@@ -230,3 +230,66 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #ff6b57;
 }
+
+.navbar-content {
+  width: 100%;
+}
+
+.navbar-actions {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.tavern-chat-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 20px;
+}
+
+.tavern-chat-layout > .glass-card {
+  min-width: 0;
+}
+
+.tavern-chat-form input {
+  min-width: 0;
+}
+
+.habit-fields-grid,
+.challenge-reward-grid {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .navbar-content {
+    justify-content: center !important;
+  }
+
+  .tavern-toolbar {
+    justify-content: center !important;
+  }
+
+  .tavern-tabs {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .tavern-chat-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .habit-fields-grid,
+  .challenge-reward-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 420px) {
+  .tavern-chat-form {
+    align-items: stretch;
+  }
+
+  .tavern-chat-form .btn-paymark {
+    padding-right: 14px !important;
+    padding-left: 14px !important;
+  }
+}

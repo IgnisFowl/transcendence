@@ -55,7 +55,7 @@ export const PartyChat = ({
 
   return (
     <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div className="glass-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', border: '1px solid rgba(255, 107, 87, 0.3)' }}>
+      <div className="glass-card tavern-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', border: '1px solid rgba(255, 107, 87, 0.3)' }}>
         <div>
           <div className="hero-pill-badge" style={{ marginBottom: '6px' }}>
             <Sparkles size={14} /> Módulo Major: Interação de Usuários, Chat e Amigos (Python FastAPI)
@@ -65,7 +65,7 @@ export const PartyChat = ({
           </h2>
         </div>
 
-        <div style={{ display: 'flex', gap: '12px' }}>
+        <div className="tavern-tabs" style={{ display: 'flex', gap: '12px' }}>
           <button 
             className={`btn-paymark ${activeSubTab === 'chat' ? '' : 'btn-paymark-secondary'}`}
             onClick={() => setActiveSubTab('chat')}
@@ -85,7 +85,7 @@ export const PartyChat = ({
       </div>
 
       {activeSubTab === 'chat' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 280px', gap: '20px' }}>
+        <div className="tavern-chat-layout">
           <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', height: '520px' }}>
             <div style={{ flex: 1, overflowY: 'auto', paddingRight: '8px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {messages.length === 0 ? (
@@ -127,9 +127,11 @@ export const PartyChat = ({
             </div>
 
             {canPlay ? (
-            <form onSubmit={handleSend} style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
+            <form onSubmit={handleSend} className="tavern-chat-form" style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
               <input
                 type="text"
+                aria-label="Mensagem para a Taverna"
+                maxLength={500}
                 placeholder="Escreva uma mensagem na Taverna..."
                 value={inputMsg}
                 onChange={(e) => setInputMsg(e.target.value)}
@@ -143,7 +145,7 @@ export const PartyChat = ({
                   outline: 'none'
                 }}
               />
-              <button type="submit" className="btn-paymark" style={{ padding: '12px 24px' }}>
+              <button type="submit" className="btn-paymark" aria-label="Enviar mensagem" style={{ padding: '12px 24px' }}>
                 <Send size={16} />
               </button>
             </form>
@@ -173,13 +175,14 @@ export const PartyChat = ({
                     gap: '6px'
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong 
-                        style={{ color: '#f8fafc', fontSize: '0.88rem', cursor: 'pointer' }}
+                      <button
+                        type="button"
                         onClick={() => setViewingUser(u)}
-                        title="Clique para ver o perfil do herói"
+                        aria-label={`Ver detalhes de ${u.username}`}
+                        style={{ background: 'none', border: 0, padding: 0, color: '#f8fafc', fontSize: '0.88rem', cursor: 'pointer', textAlign: 'left' }}
                       >
                         {u.username} {isMe ? '(Você)' : ''}
-                      </strong>
+                      </button>
                       <span className="badge-class" style={{ fontSize: '0.68rem', padding: '2px 6px' }}>
                         {classNamesPt[u.characterClass] || u.characterClass}
                       </span>
@@ -229,6 +232,7 @@ export const PartyChat = ({
           <form onSubmit={handleAddByName} style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <input
               value={friendName}
+              aria-label="Nome de usuário do aliado"
               onChange={(e) => setFriendName(e.target.value)}
               placeholder="Nome de usuário do aliado"
               style={{

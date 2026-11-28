@@ -4,26 +4,26 @@ O Side Quest é um rastreador de hábitos em forma de RPG. A pessoa cria uma con
 
 O site inteiro vive em um endereço só. Não há rotas como `/perfil` ou `/ranking`. O que muda é a tela dentro da página, mais dois endereços de documentação da API.
 
-Para abrir a versão completa: copie `.env.example` para `.env`, rode `make` e acesse `https://localhost`. O navegador avisa sobre o certificado autoassinado. HTTP em `http://localhost` redireciona para HTTPS.
+Para abrir a versão completa, configure `.env` conforme o README, rode `make` e acesse `https://localhost`. O navegador avisa sobre o certificado autoassinado. HTTP em `http://localhost` redireciona para HTTPS.
 
 ## Mapa das telas
 
 | Quem está na página | O que aparece |
 | --- | --- |
-| Visitante | Landing, FAQ, botões Entrar e Cadastrar-se, e Termos |
+| Visitante | Landing, FAQ, botões Entrar e Cadastrar-se, Privacidade e Termos |
 | Conta nova, sem classe | Questionário. As abas do menu não abrem o resto do jogo |
 | Herói com classe | Missões, Desafios, Taverna, Ranking e Perfil |
 | Mestre ou moderador | As telas do herói, mais a aba Mesa |
 | Convidado | Ranking, Taverna (só leitura) e Perfil. Sem questionário, missões ou desafios |
 
-O logo **Side Quest** volta para Missões, mas só depois da classe estar definida. Para um convidado, o logo volta para o Ranking. **Termos** abre por cima de qualquer tela, com ou sem login. **Sair** apaga a sessão neste navegador e volta para a landing.
+O logo **Side Quest** volta para Missões, mas só depois da classe estar definida. Para um convidado, o logo volta para o Ranking. **Privacidade** e **Termos** abrem por cima de qualquer tela, com ou sem login. **Sair** apaga a sessão neste navegador e volta para a landing.
 
 A sessão fica no navegador. Fechar a aba e abrir de novo entra direto, até o token expirar (7 dias) ou a conta ser excluída.
 
 ## Caminho de um herói novo
 
 1. **Cadastrar-se**, na barra ou no botão da landing.
-2. Nome de 3 a 20 caracteres (letras, números ou `_`), e-mail e senha de 8 a 72 caracteres.
+2. Nome de 3 a 20 caracteres (letras, números ou `_`), e-mail e senha de pelo menos 8 caracteres e no máximo 72 bytes UTF-8.
 3. Se o e-mail ou o nome já existem, o cadastro recusa.
 4. O questionário abre sozinho.
 5. Seis cenas. Cada resposta soma pontos em uma ou duas classes. Dá para voltar.
@@ -51,13 +51,7 @@ Um herói ou um moderador criado pela Mesa ainda passa pelo questionário antes 
 
 Na Mesa, o mestre preenche nome, e-mail, senha e papel, e a conta aparece na lista. Em cada linha dá para mudar o papel, a bio e, se quiser, a senha. **Excluir** pede confirmação. O moderador vê a mesma lista, sem o formulário e sem Salvar ou Excluir. Na Taverna, mestre e moderador têm **Apagar** em cada mensagem. O convidado lê o histórico e vê o aviso de que não escreve.
 
-A conta inicial do mestre é criada na primeira subida, com os valores do `.env`:
-
-- e-mail `mestre@example.com`
-- nome `Mestre`
-- senha `MestreSide42`
-
-Ela já tem a classe Mago, então a Mesa abre direto. Para a avaliação, o mestre cria as outras contas nessa aba.
+A conta administrativa inicial é criada na primeira subida com os valores `ADMIN_EMAIL`, `ADMIN_USERNAME` e `ADMIN_PASSWORD` do `.env`. Não há credenciais padrão compartilhadas. Uma conta nova do mestre já tem a classe Mago, então a Mesa abre direto. Para instruções de configuração dos segredos, consulte o README.
 
 ## Classes
 
@@ -184,7 +178,7 @@ Tela **Ranking**. Até 20 heróis, ordenados por nível e, no empate, por XP. Ca
 
 A ficha de outro herói não tem edição, exportação nem exclusão.
 
-Os e-mails de confirmação aparecem na própria ficha. Se `SMTP_HOST` estiver no `.env`, eles também saem por SMTP.
+As confirmações de exportação aparecem na própria ficha. Se `SMTP_HOST` estiver no `.env`, os e-mails de confirmação também são enviados por SMTP. Sem SMTP, a exportação é registrada localmente; ao excluir uma conta, a confirmação aparece na tela e nenhum e-mail é enviado.
 
 ## Barra, avisos e termos
 

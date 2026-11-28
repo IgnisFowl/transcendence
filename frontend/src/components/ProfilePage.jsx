@@ -289,7 +289,7 @@ export const ProfilePage = ({
                   key={`${email.subject}-${index}`}
                   style={{ color: '#cbd5e1', fontSize: '0.85rem' }}
                 >
-                  Para {email.to}: {email.subject}
+                  Para {email.to}: {email.subject} — {email.delivery === 'sent' ? 'enviado' : 'registrado localmente; não enviado'}
                 </p>
               ))}
             </div>

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 import smtplib
 from datetime import date, datetime, timedelta, timezone
@@ -18,6 +19,8 @@ from sqlalchemy.orm import Session
 import models
 from database import Base, SessionLocal, engine, ensure_column, get_db
 
+logger = logging.getLogger(__name__)
+
 Base.metadata.create_all(bind=engine)
 ensure_column("users", "role", "role VARCHAR DEFAULT 'user'")
 ensure_column("users", "bio", "bio VARCHAR DEFAULT ''")
@@ -25,10 +28,20 @@ ensure_column("users", "avatar_filename", "avatar_filename VARCHAR")
 ensure_column("habits", "last_completed", "last_completed DATE")
 ensure_column("challenges", "from_user_id", "from_user_id VARCHAR")
 ensure_column("challenges", "to_user_id", "to_user_id VARCHAR")
+ensure_column("email_log", "delivery_status", "delivery_status VARCHAR DEFAULT 'recorded'")
 
 SECRET_KEY = os.environ["SECRET_KEY"]
+if len(SECRET_KEY.encode("utf-8")) < 32:
+    raise RuntimeError("SECRET_KEY must contain at least 32 bytes.")
+
 ALGORITHM = "HS256"
 bearer = HTTPBearer()
+
+
+def validate_password(password):
+    if len(password) < 8 or len(password.encode("utf-8")) > 72:
+        raise ValueError("A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes.")
+    return password
 
 
 def hash_password(password):
@@ -92,7 +105,13 @@ def seed():
         email = os.getenv("ADMIN_EMAIL", "").strip().lower()
         username = os.getenv("ADMIN_USERNAME", "").strip()
         password = os.getenv("ADMIN_PASSWORD", "")
-        if email and username and len(password) >= 8:
+        if any((email, username, password)) and not all((email, username, password)):
+            raise RuntimeError("Configure ADMIN_EMAIL, ADMIN_USERNAME e ADMIN_PASSWORD juntos.")
+        if email and username and password:
+            try:
+                validate_password(password)
+            except ValueError as exc:
+                raise RuntimeError("ADMIN_PASSWORD não atende aos requisitos de senha.") from exc
             existing = db.query(models.User).filter(models.User.email == email).first()
             taken = db.query(models.User).filter(models.User.username == username).first()
             if existing:
@@ -172,6 +191,8 @@ def habit_out(habit):
         "difficulty": habit.difficulty,
         "streak": habit.streak or 0,
         "completedToday": completed,
+        "lastCompleted": habit.last_completed.isoformat() if habit.last_completed else None,
+        "createdAt": habit.created_at.isoformat() if habit.created_at else None,
     }
 
 
@@ -200,7 +221,12 @@ def note_out(note):
 
 
 def email_out(row):
-    return {"to": row.to_email, "subject": row.subject, "body": row.body}
+    return {
+        "to": row.to_email,
+        "subject": row.subject,
+        "body": row.body,
+        "delivery": row.delivery_status or "recorded",
+    }
 
 
 def achievements_for(db, user):
@@ -236,6 +262,19 @@ def current_user(
     return user
 
 
+def lock_user(db, user_id):
+    user = (
+        db.query(models.User)
+        .filter_by(id=user_id)
+        .with_for_update()
+        .populate_existing()
+        .first()
+    )
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sessão inválida.")
+    return user
+
+
 def reject_guest(user):
     if (user.role or "user") == "guest":
         raise HTTPException(status_code=403, detail="Convidados podem olhar a guilda, mas não jogar.")
@@ -260,6 +299,7 @@ def notify(db, user_id, action, entity, message):
 
 def record_email(db, user, subject, body):
     row = models.EmailLog(user_id=user.id, to_email=user.email, subject=subject, body=body)
+    row.delivery_status = "recorded"
     db.add(row)
     db.flush()
     host = os.getenv("SMTP_HOST")
@@ -271,12 +311,17 @@ def record_email(db, user, subject, body):
         message.set_content(body)
         try:
             with smtplib.SMTP(host, int(os.getenv("SMTP_PORT", "587"))) as server:
+                server.starttls()
                 if os.getenv("SMTP_USER"):
-                    server.starttls()
                     server.login(os.getenv("SMTP_USER"), os.getenv("SMTP_PASSWORD", ""))
                 server.send_message(message)
-        except OSError:
-            pass
+            row.delivery_status = "sent"
+        except (OSError, smtplib.SMTPException) as exc:
+            logger.exception("Could not send confirmation email to %s", user.email)
+            raise HTTPException(
+                status_code=502,
+                detail="Não foi possível enviar o e-mail de confirmação.",
+            ) from exc
     return row
 
 
@@ -451,9 +496,7 @@ class RegisterSchema(BaseModel):
     @field_validator("password")
     @classmethod
     def clean_password(cls, value):
-        if not 8 <= len(value) <= 72:
-            raise ValueError("A senha deve ter entre 8 e 72 caracteres.")
-        return value
+        return validate_password(value)
 
 
 class LoginSchema(BaseModel):
@@ -473,6 +516,14 @@ class HabitSchema(BaseModel):
         value = value.strip()
         if not 1 <= len(value) <= 120:
             raise ValueError("O título da missão deve ter entre 1 e 120 caracteres.")
+        return value
+
+    @field_validator("description")
+    @classmethod
+    def clean_description(cls, value):
+        value = value.strip()
+        if len(value) > 500:
+            raise ValueError("A descrição da missão deve ter no máximo 500 caracteres.")
         return value
 
     @field_validator("category")
@@ -528,6 +579,14 @@ class ChatSchema(BaseModel):
 class FriendSchema(BaseModel):
     username: str
 
+    @field_validator("username")
+    @classmethod
+    def clean_username(cls, value):
+        value = value.strip()
+        if not value.replace("_", "").isalnum() or not 3 <= len(value) <= 20:
+            raise ValueError("O nome de usuário deve ter 3 a 20 caracteres (letras, números ou _).")
+        return value
+
 
 class ChallengeSchema(BaseModel):
     toUsername: str
@@ -542,6 +601,21 @@ class ChallengeSchema(BaseModel):
         value = value.strip()
         if not 1 <= len(value) <= 120:
             raise ValueError("O título do desafio deve ter entre 1 e 120 caracteres.")
+        return value
+
+    @field_validator("toUsername")
+    @classmethod
+    def clean_username(cls, value):
+        value = value.strip()
+        if not value.replace("_", "").isalnum() or not 3 <= len(value) <= 20:
+            raise ValueError("O nome de usuário deve ter 3 a 20 caracteres (letras, números ou _).")
+        return value
+
+    @field_validator("category")
+    @classmethod
+    def clean_category(cls, value):
+        if value not in {"STUDY", "FITNESS", "PRODUCTIVITY", "WELLBEING", "CREATIVITY"}:
+            raise ValueError("Categoria inválida.")
         return value
 
 
@@ -566,9 +640,7 @@ class AdminCreateSchema(BaseModel):
     @field_validator("password")
     @classmethod
     def clean_password(cls, value):
-        if not 8 <= len(value) <= 72:
-            raise ValueError("A senha deve ter entre 8 e 72 caracteres.")
-        return value
+        return validate_password(value)
 
     @field_validator("role")
     @classmethod
@@ -600,9 +672,7 @@ class AdminUpdateSchema(BaseModel):
     @field_validator("password")
     @classmethod
     def clean_password(cls, value):
-        if value and not 8 <= len(value) <= 72:
-            raise ValueError("A senha deve ter entre 8 e 72 caracteres.")
-        return value
+        return validate_password(value) if value else value
 
 
 def auth_payload(user, db):
@@ -630,6 +700,8 @@ def register_user(data: RegisterSchema, db: Session = Depends(get_db)):
         stats=json.dumps({"str": 10, "int": 10, "dex": 10, "wis": 10, "cha": 10}),
     )
     db.add(user)
+    db.flush()
+    notify(db, user.id, "created", "account", "Sua conta foi criada.")
     db.commit()
     db.refresh(user)
     return auth_payload(user, db)
@@ -664,7 +736,10 @@ def remove_avatar_file(filename):
         return
     path = os.path.join(UPLOAD_DIR, os.path.basename(filename))
     if os.path.isfile(path):
-        os.remove(path)
+        try:
+            os.remove(path)
+        except OSError:
+            logger.exception("Could not remove avatar file %s", path)
 
 
 @app.post("/api/me/avatar")
@@ -788,8 +863,14 @@ async def delete_habit(habit_id: str, user: models.User = Depends(current_user),
 
 @app.post("/api/habits/{habit_id}/complete")
 async def complete_habit(habit_id: str, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+    user = lock_user(db, user.id)
     reject_guest(user)
-    habit = db.query(models.Habit).filter_by(id=habit_id, user_id=user.id).first()
+    habit = (
+        db.query(models.Habit)
+        .filter_by(id=habit_id, user_id=user.id)
+        .with_for_update()
+        .first()
+    )
     if not habit:
         raise HTTPException(status_code=404, detail="Missão não encontrada.")
     today = date.today()
@@ -951,9 +1032,12 @@ async def delete_chat(message_id: str, user: models.User = Depends(current_user)
     message = db.get(models.ChatMessage, message_id)
     if not message:
         raise HTTPException(status_code=404, detail="Mensagem não encontrada.")
+    author_id = message.user_id
     db.delete(message)
+    note = notify(db, author_id, "deleted", "chat", "Uma mensagem sua foi removida pela moderação.")
     db.commit()
     await manager.broadcast({"type": "message_deleted", "id": message_id})
+    await manager.send_user(author_id, {"type": "notification", "notification": note_out(note)})
     return {"ok": True}
 
 
@@ -970,6 +1054,7 @@ def list_challenges(user: models.User = Depends(current_user), db: Session = Dep
 
 @app.post("/api/challenges", status_code=status.HTTP_201_CREATED)
 async def create_challenge(data: ChallengeSchema, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+    user = lock_user(db, user.id)
     reject_guest(user)
     other = db.query(models.User).filter(models.User.username == data.toUsername.strip()).first()
     if not other or other.id == user.id:
@@ -986,7 +1071,7 @@ async def create_challenge(data: ChallengeSchema, user: models.User = Depends(cu
         from_username=user.username,
         to_username=other.username,
         title=data.title,
-        category=data.category if data.category in {"STUDY", "FITNESS", "PRODUCTIVITY", "WELLBEING", "CREATIVITY"} else "STUDY",
+        category=data.category,
         xp_reward=data.xpReward,
         gold_reward=data.goldReward,
     )
@@ -1005,8 +1090,14 @@ async def create_challenge(data: ChallengeSchema, user: models.User = Depends(cu
 
 @app.post("/api/challenges/{challenge_id}/complete")
 async def complete_challenge(challenge_id: str, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+    user = lock_user(db, user.id)
     reject_guest(user)
-    challenge = db.get(models.Challenge, challenge_id)
+    challenge = (
+        db.query(models.Challenge)
+        .filter_by(id=challenge_id)
+        .with_for_update()
+        .first()
+    )
     if not challenge or challenge.to_user_id != user.id:
         raise HTTPException(status_code=404, detail="Desafio não encontrado.")
     if challenge.status != "PENDING":
@@ -1042,8 +1133,14 @@ async def complete_challenge(challenge_id: str, user: models.User = Depends(curr
 
 @app.post("/api/challenges/{challenge_id}/cancel")
 async def cancel_challenge(challenge_id: str, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+    user = lock_user(db, user.id)
     reject_guest(user)
-    challenge = db.get(models.Challenge, challenge_id)
+    challenge = (
+        db.query(models.Challenge)
+        .filter_by(id=challenge_id)
+        .with_for_update()
+        .first()
+    )
     if not challenge or challenge.from_user_id != user.id:
         raise HTTPException(status_code=404, detail="Desafio não encontrado.")
     if challenge.status != "PENDING":
@@ -1119,17 +1216,100 @@ def list_emails(user: models.User = Depends(current_user), db: Session = Depends
 def export_data(user: models.User = Depends(current_user), db: Session = Depends(get_db)):
     habits = db.query(models.Habit).filter_by(user_id=user.id).all()
     friends = db.query(models.Friendship).filter_by(user_id=user.id).all()
+    messages = (
+        db.query(models.ChatMessage)
+        .filter_by(user_id=user.id)
+        .order_by(models.ChatMessage.created_at.asc())
+        .all()
+    )
+    challenges = (
+        db.query(models.Challenge)
+        .filter((models.Challenge.from_user_id == user.id) | (models.Challenge.to_user_id == user.id))
+        .order_by(models.Challenge.created_at.asc())
+        .all()
+    )
+    notifications = (
+        db.query(models.Notification)
+        .filter_by(user_id=user.id)
+        .order_by(models.Notification.created_at.asc())
+        .all()
+    )
+    achievements = (
+        db.query(models.UserAchievement)
+        .filter_by(user_id=user.id)
+        .order_by(models.UserAchievement.unlocked_at.asc())
+        .all()
+    )
+    ledger = (
+        db.query(models.LedgerEntry)
+        .filter_by(user_id=user.id)
+        .order_by(models.LedgerEntry.created_at.asc())
+        .all()
+    )
+    prior_emails = (
+        db.query(models.EmailLog)
+        .filter_by(user_id=user.id)
+        .order_by(models.EmailLog.created_at.asc())
+        .all()
+    )
     friend_names = []
     for link in friends:
         friend = db.get(models.User, link.friend_id)
         if friend:
             friend_names.append(friend.username)
     payload = {
-        "user": user_out(user, True),
+        "user": {
+            **user_out(user, True),
+            "createdAt": user.created_at.isoformat() if user.created_at else None,
+        },
         "habits": [habit_out(habit) for habit in habits],
         "friends": friend_names,
+        "chatMessages": [
+            {
+                "id": row.id,
+                "content": row.content,
+                "createdAt": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in messages
+        ],
+        "challenges": [
+            {
+                "id": row.id,
+                "fromUserId": row.from_user_id,
+                "toUserId": row.to_user_id,
+                "fromUsername": row.from_username,
+                "toUsername": row.to_username,
+                "title": row.title,
+                "category": row.category,
+                "xpReward": row.xp_reward,
+                "goldReward": row.gold_reward,
+                "status": row.status,
+                "createdAt": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in challenges
+        ],
+        "notifications": [
+            {
+                "id": row.id,
+                "action": row.action,
+                "entity": row.entity,
+                "message": row.message,
+                "read": bool(row.read),
+                "createdAt": row.created_at.isoformat() if row.created_at else None,
+            }
+            for row in notifications
+        ],
         "achievements": achievements_for(db, user),
         "history": history_payload(db, user),
+        "ledger": [ledger_out(row) for row in ledger],
+        "achievementHistory": [
+            {
+                "achievementId": row.achievement_id,
+                "unlockedAt": row.unlocked_at.isoformat() if row.unlocked_at else None,
+            }
+            for row in achievements
+        ],
+        "emails": [email_out(row) for row in prior_emails],
     }
     subject = "Side Quest — exportação dos seus dados"
     body = (
@@ -1139,6 +1319,7 @@ def export_data(user: models.User = Depends(current_user), db: Session = Depends
         "Side Quest"
     )
     email = record_email(db, user, subject, body)
+    payload["emails"].append(email_out(email))
     db.commit()
     return {"data": payload, "email": email_out(email)}
 
@@ -1157,11 +1338,19 @@ def account_row(user):
 
 
 def purge_user(db, target):
+    target = lock_user(db, target.id)
     user_id = target.id
-    pending_for_me = db.query(models.Challenge).filter_by(to_user_id=user_id, status="PENDING").all()
+    avatar_filename = target.avatar_filename
+    pending_for_me = (
+        db.query(models.Challenge)
+        .filter_by(to_user_id=user_id, status="PENDING")
+        .with_for_update()
+        .all()
+    )
     for challenge in pending_for_me:
         sender = db.get(models.User, challenge.from_user_id)
         if sender and sender.id != user_id:
+            sender = lock_user(db, sender.id)
             sender.gold += challenge.gold_reward
             record_ledger(db, sender, "refund", challenge.title, gold=challenge.gold_reward, note=f"Devolvido porque {target.username} saiu")
             notify(db, sender.id, "deleted", "challenge", f"{target.username} saiu, e {challenge.gold_reward} de ouro voltaram para a sua bolsa.")
@@ -1178,6 +1367,7 @@ def purge_user(db, target):
     db.query(models.Habit).filter_by(user_id=user_id).delete(synchronize_session=False)
     db.query(models.LedgerEntry).filter_by(user_id=user_id).delete(synchronize_session=False)
     db.delete(target)
+    return avatar_filename
 
 
 def last_admin(db, target):
@@ -1195,7 +1385,7 @@ def admin_users(user: models.User = Depends(current_user), db: Session = Depends
 
 
 @app.post("/api/admin/users", status_code=status.HTTP_201_CREATED)
-def admin_create_user(data: AdminCreateSchema, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+async def admin_create_user(data: AdminCreateSchema, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
     require_admin(user)
     existing = (
         db.query(models.User)
@@ -1212,13 +1402,17 @@ def admin_create_user(data: AdminCreateSchema, user: models.User = Depends(curre
         stats=json.dumps({"str": 10, "int": 10, "dex": 10, "wis": 10, "cha": 10}),
     )
     db.add(created)
+    db.flush()
+    created_note = notify(db, created.id, "created", "account", "Sua conta foi criada pelo mestre.")
+    admin_note = notify(db, user.id, "created", "account", f"Conta criada: {created.username}.")
     db.commit()
     db.refresh(created)
+    await manager.send_user(created.id, {"type": "notification", "notification": note_out(created_note)})
+    await manager.send_user(user.id, {"type": "notification", "notification": note_out(admin_note)})
     return account_row(created)
 
-
 @app.put("/api/admin/users/{user_id}")
-def admin_update_user(user_id: str, data: AdminUpdateSchema, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+async def admin_update_user(user_id: str, data: AdminUpdateSchema, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
     require_admin(user)
     target = db.get(models.User, user_id)
     if not target:
@@ -1229,13 +1423,19 @@ def admin_update_user(user_id: str, data: AdminUpdateSchema, user: models.User =
     target.bio = data.bio
     if data.password:
         target.password_hash = hash_password(data.password)
+    target_note = notify(db, target.id, "updated", "account", "Sua conta foi atualizada pelo mestre.")
+    admin_note = None
+    if target.id != user.id:
+        admin_note = notify(db, user.id, "updated", "account", f"Conta atualizada: {target.username}.")
     db.commit()
     db.refresh(target)
+    await manager.send_user(target.id, {"type": "notification", "notification": note_out(target_note)})
+    if admin_note:
+        await manager.send_user(user.id, {"type": "notification", "notification": note_out(admin_note)})
     return account_row(target)
 
-
 @app.delete("/api/admin/users/{user_id}")
-def admin_delete_user(user_id: str, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
+async def admin_delete_user(user_id: str, user: models.User = Depends(current_user), db: Session = Depends(get_db)):
     require_admin(user)
     target = db.get(models.User, user_id)
     if not target:
@@ -1244,8 +1444,12 @@ def admin_delete_user(user_id: str, user: models.User = Depends(current_user), d
         raise HTTPException(status_code=400, detail="O mestre não pode excluir a própria conta por aqui.")
     if last_admin(db, target):
         raise HTTPException(status_code=400, detail="A guilda precisa de pelo menos um mestre.")
-    purge_user(db, target)
+    deleted_username = target.username
+    avatar_filename = purge_user(db, target)
+    note = notify(db, user.id, "deleted", "account", f"Conta excluída: {deleted_username}.")
     db.commit()
+    remove_avatar_file(avatar_filename)
+    await manager.send_user(user.id, {"type": "notification", "notification": note_out(note)})
     return {"ok": True}
 
 
@@ -1262,8 +1466,9 @@ def delete_account(data: DeleteSchema, user: models.User = Depends(current_user)
     )
     email = record_email(db, user, subject, body)
     confirmation = email_out(email)
-    purge_user(db, user)
+    avatar_filename = purge_user(db, user)
     db.commit()
+    remove_avatar_file(avatar_filename)
     return {"ok": True, "email": confirmation}
 
 

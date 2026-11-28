@@ -15,4 +15,4 @@ COPY . .
 
 EXPOSE 5000
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "5000", "--ssl-keyfile", "/etc/backend-tls/backend.key", "--ssl-certfile", "/etc/backend-tls/backend.crt"]

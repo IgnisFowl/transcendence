@@ -1,5 +1,9 @@
 const TOKEN_KEY = "sq_token";
 
+export function isValidPassword(password) {
+  return password.length >= 8 && new TextEncoder().encode(password).length <= 72;
+}
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }

@@ -7,7 +7,8 @@ export const Navbar = ({
   activeTab,
   setActiveTab,
   openProfile,
-  openLegal,
+  openPrivacy,
+  openTerms,
   openAuthLogin,
   openAuthSignup,
   onLogout,
@@ -41,7 +42,7 @@ export const Navbar = ({
       zIndex: 50,
       padding: '14px 24px'
     }}>
-      <div style={{
+      <div className="navbar-content" style={{
         maxWidth: '1200px',
         margin: '0 auto',
         display: 'flex',
@@ -101,7 +102,7 @@ export const Navbar = ({
         ) : null}
 
         {/* Navigation Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="navbar-actions" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           {user ? (
             <>
               {!guest && (
@@ -213,8 +214,23 @@ export const Navbar = ({
             </>
           )}
 
-          <button 
-            onClick={openLegal}
+          <button
+            type="button"
+            onClick={openPrivacy}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#64748b',
+              cursor: 'pointer',
+              fontSize: '0.8rem',
+              padding: '6px'
+            }}
+          >
+            Privacidade
+          </button>
+          <button
+            type="button"
+            onClick={openTerms}
             style={{
               background: 'transparent',
               border: 'none',
