@@ -42,7 +42,7 @@ openssl rand -hex 24  # use a saída em POSTGRES_PASSWORD
 openssl rand -hex 32  # use a saída em SECRET_KEY
 ```
 
-Defina também `ADMIN_EMAIL`, `ADMIN_USERNAME` e `ADMIN_PASSWORD`. A senha deve ter ao menos 8 caracteres e no máximo 72 bytes UTF-8. O `.env` não deve ser compartilhado nem enviado ao Git. O Compose monta `DATABASE_URL` usando o serviço interno `postgres`.
+Defina também `ADMIN_EMAIL`, `ADMIN_USERNAME` e `ADMIN_PASSWORD`. A senha deve ter pelo menos 12 caracteres, uma letra maiúscula, um número e um símbolo, e no máximo 72 bytes UTF-8. O `.env` não deve ser compartilhado nem enviado ao Git. O Compose monta `DATABASE_URL` usando o serviço interno `postgres`.
 
 Para enviar e-mails de confirmação, preencha `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` e `SMTP_FROM`. O envio usa STARTTLS. Sem SMTP, exportações são registradas localmente, mas nenhum e-mail é enviado; a resposta na tela confirma a exclusão da conta.
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Button, Card, Field } from '../design/system';
-import { isValidPassword } from '../api';
+import { isValidPassword, PASSWORD_POLICY_MESSAGE } from '../api';
 
 const ROLES = [
   { id: 'admin', label: 'Mestre' },
@@ -23,7 +23,7 @@ export const AdminDesk = ({ accounts, currentUser, canManage, onCreate, onUpdate
     event.preventDefault();
     setFormError('');
     if (!isValidPassword(password)) {
-      setFormError('A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes UTF-8.');
+      setFormError(PASSWORD_POLICY_MESSAGE);
       return;
     }
     const ok = await onCreate({ email, username, password, role });
@@ -56,7 +56,7 @@ export const AdminDesk = ({ accounts, currentUser, canManage, onCreate, onUpdate
               <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required style={inputStyle} />
             </Field>
             <Field label="Senha">
-              <input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={8} style={inputStyle} />
+              <input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required minLength={12} style={inputStyle} />
             </Field>
             <Field label="Papel">
               <select value={role} onChange={(event) => setRole(event.target.value)} style={inputStyle}>
@@ -66,7 +66,7 @@ export const AdminDesk = ({ accounts, currentUser, canManage, onCreate, onUpdate
             <Button type="submit">Criar conta</Button>
           </form>
           {formError && <p role="alert" style={{ color: '#f87171' }}>{formError}</p>}
-          <p style={{ color: '#64748b', fontSize: '0.8rem' }}>Herói passa pelo questionário. Convidado entra e só observa. Mestre e moderador jogam e ainda abrem esta mesa.</p>
+          <p style={{ color: '#64748b', fontSize: '0.8rem' }}>Senha: 12 caracteres ou mais, com maiúscula, número e símbolo (máximo de 72 bytes UTF-8). Herói passa pelo questionário. Convidado entra e só observa. Mestre e moderador jogam e ainda abrem esta mesa.</p>
         </Card>
       )}
 
@@ -100,7 +100,7 @@ function AccountRow({ account, canManage, isSelf, confirming, onAskDelete, onCan
 
   const save = () => {
     if (password && !isValidPassword(password)) {
-      setPasswordError('A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes UTF-8.');
+      setPasswordError(PASSWORD_POLICY_MESSAGE);
       return;
     }
     setPasswordError('');
@@ -128,6 +128,7 @@ function AccountRow({ account, canManage, isSelf, confirming, onAskDelete, onCan
           </Field>
           <Field label="Nova senha">
             <input type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="em branco mantém" style={inputStyle} />
+            <span style={{ display: 'block', color: '#64748b', fontSize: '0.72rem', marginTop: '4px' }}>12+ caracteres, maiúscula, número e símbolo; até 72 bytes UTF-8.</span>
           </Field>
           <Button type="button" variant="secondary" onClick={save}>Salvar</Button>
           {passwordError && <p role="alert" style={{ color: '#f87171' }}>{passwordError}</p>}

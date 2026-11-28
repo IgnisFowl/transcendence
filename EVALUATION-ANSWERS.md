@@ -82,7 +82,7 @@ Use este roteiro individual:
 
 ### O cadastro/login usa autenticação segura e senhas com hash e salt?
 
-**Resposta:** **Sim.** Cadastro, criação pelo administrador e atualização de senha usam bcrypt com `gensalt()` para gerar um salt novo por hash. O login usa `bcrypt.checkpw`; a senha em texto puro não é armazenada. O servidor rejeita senhas com menos de 8 caracteres ou mais de 72 bytes UTF-8, limite do bcrypt; o frontend aplica a mesma regra ao cadastro.
+**Resposta:** **Sim.** Cadastro, criação pelo administrador e atualização de senha usam bcrypt com `gensalt()` para gerar um salt novo por hash. O login usa `bcrypt.checkpw`; a senha em texto puro não é armazenada. Novas senhas devem ter ao menos 12 caracteres, uma letra maiúscula, um número e um símbolo, e não podem exceder 72 bytes UTF-8 (limite do bcrypt). A mesma política é aplicada no frontend e no backend.
 
 ### A validação de formulários existe no frontend e no backend?
 

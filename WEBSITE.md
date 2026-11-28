@@ -23,7 +23,7 @@ A sessão fica no navegador. Fechar a aba e abrir de novo entra direto, até o t
 ## Caminho de um herói novo
 
 1. **Cadastrar-se**, na barra ou no botão da landing.
-2. Nome de 3 a 20 caracteres (letras, números ou `_`), e-mail e senha de pelo menos 8 caracteres e no máximo 72 bytes UTF-8.
+2. Nome de 3 a 20 caracteres (letras, números ou `_`), e-mail e senha de pelo menos 12 caracteres, com uma letra maiúscula, um número e um símbolo, e no máximo 72 bytes UTF-8.
 3. Se o e-mail ou o nome já existem, o cadastro recusa.
 4. O questionário abre sozinho.
 5. Seis cenas. Cada resposta soma pontos em uma ou duas classes. Dá para voltar.

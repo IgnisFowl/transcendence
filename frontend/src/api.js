@@ -1,7 +1,13 @@
 const TOKEN_KEY = "sq_token";
 
+export const PASSWORD_POLICY_MESSAGE = "A senha deve ter pelo menos 12 caracteres, uma letra maiúscula, um número, um símbolo e no máximo 72 bytes UTF-8.";
+
 export function isValidPassword(password) {
-  return password.length >= 8 && new TextEncoder().encode(password).length <= 72;
+  return Array.from(password).length >= 12
+    && /\p{Lu}/u.test(password)
+    && /\p{N}/u.test(password)
+    && /[\p{P}\p{S}]/u.test(password)
+    && new TextEncoder().encode(password).length <= 72;
 }
 
 export function getToken() {

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, UserPlus, LogIn, Mail, Lock, User } from 'lucide-react';
-import { isValidPassword } from '../api';
+import { isValidPassword, PASSWORD_POLICY_MESSAGE } from '../api';
 
 export const AuthModal = ({
   initialMode,
@@ -23,7 +23,7 @@ export const AuthModal = ({
       return;
     }
     if (mode === 'signup' && !isValidPassword(password)) {
-      setError('A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes UTF-8.');
+      setError(PASSWORD_POLICY_MESSAGE);
       return;
     }
     if (!email.includes('@')) {
@@ -155,6 +155,11 @@ export const AuthModal = ({
               />
               <Lock size={18} color="#64748b" style={{ position: 'absolute', left: '12px', top: '12px' }} />
             </div>
+            {mode === 'signup' && (
+              <p style={{ color: '#64748b', fontSize: '0.75rem', margin: '6px 0 0' }}>
+                Mínimo de 12 caracteres, com maiúscula, número e símbolo; máximo de 72 bytes UTF-8.
+              </p>
+            )}
           </div>
 
           {error && (

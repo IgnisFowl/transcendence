@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import smtplib
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from email.message import EmailMessage
 
@@ -39,8 +40,14 @@ bearer = HTTPBearer()
 
 
 def validate_password(password):
-    if len(password) < 8 or len(password.encode("utf-8")) > 72:
-        raise ValueError("A senha deve ter pelo menos 8 caracteres e no máximo 72 bytes.")
+    categories = [unicodedata.category(character) for character in password]
+    has_uppercase = "Lu" in categories
+    has_number = any(category.startswith("N") for category in categories)
+    has_symbol = any(category[0] in {"P", "S"} for category in categories)
+    if len(password) < 12 or not has_uppercase or not has_number or not has_symbol:
+        raise ValueError("A senha deve ter pelo menos 12 caracteres, uma letra maiúscula, um número e um símbolo.")
+    if len(password.encode("utf-8")) > 72:
+        raise ValueError("A senha deve ter no máximo 72 bytes UTF-8.")
     return password
 
 
