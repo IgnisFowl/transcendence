@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, UserPlus, LogIn, Mail, Lock, User } from 'lucide-react';
-import { isValidPassword, PASSWORD_POLICY_MESSAGE } from '../api';
+import { getPasswordErrorMessage, isValidPassword } from '../api';
+import { PasswordField } from './PasswordField';
 
 export const AuthModal = ({
   initialMode,
@@ -23,7 +24,7 @@ export const AuthModal = ({
       return;
     }
     if (mode === 'signup' && !isValidPassword(password)) {
-      setError(PASSWORD_POLICY_MESSAGE);
+      setError(getPasswordErrorMessage(password));
       return;
     }
     if (!email.includes('@')) {
@@ -135,31 +136,16 @@ export const AuthModal = ({
 
           <div style={{ marginBottom: '24px' }}>
             <label htmlFor="auth-password" style={{ display: 'block', color: '#94a3b8', fontSize: '0.85rem', marginBottom: '6px' }}>Senha</label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type="password"
-                id="auth-password"
-                required
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '12px 14px 12px 40px',
-                  background: 'rgba(10, 14, 23, 0.8)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  borderRadius: '10px',
-                  color: '#fff',
-                  outline: 'none'
-                }}
-              />
-              <Lock size={18} color="#64748b" style={{ position: 'absolute', left: '12px', top: '12px' }} />
-            </div>
-            {mode === 'signup' && (
-              <p style={{ color: '#64748b', fontSize: '0.75rem', margin: '6px 0 0' }}>
-                Mínimo de 12 caracteres, com maiúscula, número e símbolo; máximo de 72 bytes UTF-8.
-              </p>
-            )}
+            <PasswordField
+              id="auth-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              required
+              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              showRequirements={mode === 'signup'}
+              leadingIcon={<Lock size={18} color="#64748b" />}
+            />
           </div>
 
           {error && (

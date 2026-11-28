@@ -1,12 +1,25 @@
 const TOKEN_KEY = "sq_token";
 
-export const PASSWORD_POLICY_MESSAGE = "A senha deve ter pelo menos 12 caracteres, uma letra maiúscula, um número, um símbolo e no máximo 72 bytes UTF-8.";
+export const PASSWORD_POLICY_MESSAGE = "A senha precisa cumprir todos os requisitos indicados.";
+
+export function getPasswordErrorMessage(password) {
+  if (new TextEncoder().encode(password).length > 72) {
+    return "A senha ficou muito longa. Reduza o tamanho e tente novamente.";
+  }
+  return PASSWORD_POLICY_MESSAGE;
+}
+
+export function getPasswordRequirements(password) {
+  return [
+    { id: 'length', label: 'Pelo menos 12 caracteres', met: Array.from(password).length >= 12 },
+    { id: 'uppercase', label: 'Uma letra maiúscula', met: /\p{Lu}/u.test(password) },
+    { id: 'number', label: 'Um número', met: /\p{N}/u.test(password) },
+    { id: 'symbol', label: 'Um símbolo', met: /[\p{P}\p{S}]/u.test(password) }
+  ];
+}
 
 export function isValidPassword(password) {
-  return Array.from(password).length >= 12
-    && /\p{Lu}/u.test(password)
-    && /\p{N}/u.test(password)
-    && /[\p{P}\p{S}]/u.test(password)
+  return getPasswordRequirements(password).every((requirement) => requirement.met)
     && new TextEncoder().encode(password).length <= 72;
 }
 
